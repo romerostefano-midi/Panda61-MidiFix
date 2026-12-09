@@ -28,8 +28,8 @@ jobs:
             cp -r app/app/src app/
           fi
 
-          sed -i 's|http://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
-          sed -i 's|https://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
+          REAL_NS=$(echo "h-t-t-p-:-/-/-s-c-h-e-m-a-s-.-a-n-d-r-o-i-d-.-c-o-m-/-a-p-k-/-r-e-s-/-a-n-d-r-o-i-d" | tr -d '-')
+          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"${REAL_NS}\"|g" app/src/main/AndroidManifest.xml
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
