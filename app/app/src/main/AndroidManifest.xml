@@ -18,7 +18,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Servicio Puerto Virtual MIDI visible en Audio Evolution Mobile -->
         <service
             android:name=".PandaMidiDeviceService"
             android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE"
