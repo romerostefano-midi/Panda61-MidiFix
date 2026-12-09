@@ -22,8 +22,15 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Fix Root Files
+      - name: Fix Structure and Manifest
         run: |
+          if [ -d "app/app/src" ]; then
+            cp -r app/app/src app/
+          fi
+
+          sed -i 's|http://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
+          sed -i 's|https://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
+
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
