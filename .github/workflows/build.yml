@@ -22,12 +22,11 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Fix Structure and Manifest
+      - name: Prepare App v1.1
         run: |
           if [ -d "app/app/src" ]; then
             cp -r app/app/src app/
           fi
-
           mkdir -p app/src/main/res/xml
           cat << 'EOF' > app/src/main/res/xml/midi_device_info.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -37,36 +36,64 @@ jobs:
               </device>
           </devices>
           EOF
-
           REAL_NS=$(echo "h-t-t-p-:-/-/-s-c-h-e-m-a-s-.-a-n-d-r-o-i-d-.-c-o-m-/-a-p-k-/-r-e-s-/-a-n-d-r-o-i-d" | tr -d '-')
-          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"${REAL_NS}\"|g" app/src/main/AndroidManifest.xml
-
+          cat << EOF > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="${REAL_NS}">
+              <uses-feature android:name="android.software.midi" android:required="false" />
+              <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+              <application android:allowBackup="true" android:label="Panda Calibrado" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service android:name=".PandaMidiDeviceService" android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.media.midi.MidiDeviceService" />
+                      </intent-filter>
+                      <meta-data android:name="android.media.midi.MidiDeviceService" android:resource="@xml/midi_device_info" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.panda61.calibrado'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.panda61.calibrado"
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 2
+                  versionName "1.1"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+          }
+          EOF
           cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = "PandaCalibrado"
           include ':app'
           EOF
-
           cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
-          }
+          plugins { id 'com.android.application' version '8.2.2' apply false; id 'org.jetbrains.kotlin.android' version '1.9.22' apply false }
           EOF
-
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
           kotlin.code.style=official
