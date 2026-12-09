@@ -22,7 +22,7 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Prepare Root Project Files
+      - name: Fix Root Files
         run: |
           cat << 'EOF' > settings.gradle
           pluginManagement {
