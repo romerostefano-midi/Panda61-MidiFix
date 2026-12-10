@@ -22,40 +22,22 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Prepare App v1.2
+      - name: Prepare Synth App v2.0
         run: |
-          mkdir -p app/src/main/res/xml
-          cat << 'EOF' > app/src/main/res/xml/midi_device_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <devices>
-              <device manufacturer="Worlde Fix" product="Panda Calibrado">
-                  <input-port name="Entrada" />
-                  <output-port name="Salida Calibrada" />
-              </device>
-          </devices>
-          EOF
+          rm -f app/src/main/java/com/panda61/calibrado/MidiKeepAliveService.kt
           REAL_NS=$(echo "h-t-t-p-:-/-/-s-c-h-e-m-a-s-.-a-n-d-r-o-i-d-.-c-o-m-/-a-p-k-/-r-e-s-/-a-n-d-r-o-i-d" | tr -d '-')
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="${REAL_NS}">
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
               <uses-feature android:name="android.software.midi" android:required="false" />
               <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-              <application android:allowBackup="true" android:label="Panda Calibrado" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <application android:allowBackup="true" android:label="Panda 61 Synth" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-                  <service android:name=".MidiKeepAliveService" android:exported="false" android:foregroundServiceType="connectedDevice" />
-                  <service android:name=".PandaMidiDeviceService" android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE" android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.media.midi.MidiDeviceService" />
-                      </intent-filter>
-                      <meta-data android:name="android.media.midi.MidiDeviceService" android:resource="@xml/midi_device_info" />
-                  </service>
               </application>
           </manifest>
           EOF
@@ -64,11 +46,14 @@ jobs:
           android {
               namespace 'com.panda61.calibrado'
               compileSdk 34
-              defaultConfig { applicationId "com.panda61.calibrado"; minSdk 23; targetSdk 34; versionCode 3; versionName "1.2" }
+              defaultConfig { applicationId "com.panda61.calibrado"; minSdk 23; targetSdk 34; versionCode 4; versionName "2.0" }
               compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
               kotlinOptions { jvmTarget = '17' }
           }
-          dependencies { implementation 'androidx.core:core-ktx:1.12.0' }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'dev.kotlinds:fluidsynth-kmp:1.1.1'
+          }
           EOF
           cat << 'EOF' > settings.gradle
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
