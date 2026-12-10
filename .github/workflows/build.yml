@@ -29,9 +29,9 @@ jobs:
           cat << 'EOF' > app/src/main/cpp/CMakeLists.txt
           cmake_minimum_required(VERSION 3.22.1)
           project("native-synth")
-          find_package(fluidsynth REQUIRED CONFIG)
+          find_package(fluidsynth-android REQUIRED CONFIG)
           add_library(native-synth SHARED native-synth.cpp)
-          target_link_libraries(native-synth fluidsynth::fluidsynth log)
+          target_link_libraries(native-synth fluidsynth-android::fluidsynth log)
           EOF
           cat << 'EOF' > app/src/main/cpp/native-synth.cpp
           #include <jni.h>
