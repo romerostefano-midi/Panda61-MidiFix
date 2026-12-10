@@ -22,9 +22,62 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Prepare Synth App v2.0
+      - name: Prepare Native FluidSynth v2.0
         run: |
           rm -f app/src/main/java/com/panda61/calibrado/MidiKeepAliveService.kt
+          mkdir -p app/src/main/cpp
+          cat << 'EOF' > app/src/main/cpp/CMakeLists.txt
+          cmake_minimum_required(VERSION 3.22.1)
+          project("native-synth")
+          find_package(fluidsynth REQUIRED CONFIG)
+          add_library(native-synth SHARED native-synth.cpp)
+          target_link_libraries(native-synth fluidsynth::libfluidsynth log)
+          EOF
+          cat << 'EOF' > app/src/main/cpp/native-synth.cpp
+          #include <jni.h>
+          #include <fluidsynth.h>
+          static fluid_settings_t* settings = nullptr;
+          static fluid_synth_t* synth = nullptr;
+          static fluid_audio_driver_t* adriver = nullptr;
+          extern "C" {
+          JNIEXPORT jboolean JNICALL Java_com_panda61_calibrado_SynthEngine_initFluid(JNIEnv*, jobject) {
+              if (synth) return JNI_TRUE;
+              settings = new_fluid_settings();
+              fluid_settings_setstr(settings, "audio.driver", "opensles");
+              fluid_settings_setnum(settings, "synth.gain", 0.85);
+              fluid_settings_setnum(settings, "synth.sample-rate", 44100.0);
+              fluid_settings_setint(settings, "audio.period-size", 256);
+              fluid_settings_setint(settings, "audio.periods", 2);
+              synth = new_fluid_synth(settings);
+              adriver = new_fluid_audio_driver(settings, synth);
+              return (synth != nullptr && adriver != nullptr) ? JNI_TRUE : JNI_FALSE;
+          }
+          JNIEXPORT jint JNICALL Java_com_panda61_calibrado_SynthEngine_loadSf2(JNIEnv* env, jobject, jstring path) {
+              if (!synth) return -1;
+              const char* p = env->GetStringUTFChars(path, nullptr);
+              int id = fluid_synth_sfload(synth, p, 1);
+              env->ReleaseStringUTFChars(path, p);
+              return id;
+          }
+          JNIEXPORT void JNICALL Java_com_panda61_calibrado_SynthEngine_noteOn(JNIEnv*, jobject, jint ch, jint k, jint v) {
+              if (synth) fluid_synth_noteon(synth, ch, k, v);
+          }
+          JNIEXPORT void JNICALL Java_com_panda61_calibrado_SynthEngine_noteOff(JNIEnv*, jobject, jint ch, jint k) {
+              if (synth) fluid_synth_noteoff(synth, ch, k);
+          }
+          JNIEXPORT void JNICALL Java_com_panda61_calibrado_SynthEngine_cc(JNIEnv*, jobject, jint ch, jint c, jint v) {
+              if (synth) fluid_synth_cc(synth, ch, c, v);
+          }
+          JNIEXPORT void JNICALL Java_com_panda61_calibrado_SynthEngine_progChange(JNIEnv*, jobject, jint ch, jint p) {
+              if (synth) fluid_synth_program_change(synth, ch, p);
+          }
+          JNIEXPORT void JNICALL Java_com_panda61_calibrado_SynthEngine_closeFluid(JNIEnv*, jobject) {
+              if (adriver) { delete_fluid_audio_driver(adriver); adriver = nullptr; }
+              if (synth) { delete_fluid_synth(synth); synth = nullptr; }
+              if (settings) { delete_fluid_settings(settings); settings = nullptr; }
+          }
+          }
+          EOF
           REAL_NS=$(echo "h-t-t-p-:-/-/-s-c-h-e-m-a-s-.-a-n-d-r-o-i-d-.-c-o-m-/-a-p-k-/-r-e-s-/-a-n-d-r-o-i-d" | tr -d '-')
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -46,13 +99,22 @@ jobs:
           android {
               namespace 'com.panda61.calibrado'
               compileSdk 34
-              defaultConfig { applicationId "com.panda61.calibrado"; minSdk 23; targetSdk 34; versionCode 4; versionName "2.0" }
+              defaultConfig {
+                  applicationId "com.panda61.calibrado"
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 5
+                  versionName "2.0"
+                  externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_shared" } }
+              }
+              buildFeatures { prefab true }
+              externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }
               compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
               kotlinOptions { jvmTarget = '17' }
           }
           dependencies {
               implementation 'androidx.core:core-ktx:1.12.0'
-              implementation 'dev.kotlinds:fluidsynth-kmp:1.1.1'
+              implementation 'net.volcanomobile.fluidsynth-android:fluidsynth-android:2.4.6'
           }
           EOF
           cat << 'EOF' > settings.gradle
