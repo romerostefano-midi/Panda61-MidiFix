@@ -116,12 +116,12 @@ class MainActivity : Activity() {
     }
 
     private fun loadSf(path: String, name: String) {
-        if ((engine.synth?.loadSoundFont(path) ?: -1) >= 0) {
+        if (engine.loadSf2(path) >= 0) {
             sfLabel.text = "SF2 Activo: $name"; sfLabel.setTextColor(Color.parseColor("#00E676")); selectSlot(activeSlot)
         } else { sfLabel.text = "Archivo .sf2 no valido"; sfLabel.setTextColor(Color.parseColor("#FF5252")) }
     }
 
-    private fun selectSlot(i: Int) { activeSlot = i; engine.synth?.programChange(0, slotPrograms[i]); updateSlotColors() }
+   private fun selectSlot(i: Int) { activeSlot = i; engine.progChange(0, slotPrograms[i]); updateSlotColors() }
 
     private fun editSlotProgram(i: Int, prefs: SharedPreferences) {
         val inp = EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER; setText(slotPrograms[i].toString()) }
