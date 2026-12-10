@@ -1,40 +1,33 @@
 package com.panda61.calibrado
 
 import android.content.Context
-import android.media.*
 import android.media.midi.*
 import android.os.*
-import dev.kotlinds.fluidsynth.FluidSynthPlayer
 import kotlin.math.roundToInt
 
 class SynthEngine(private val ctx: Context, private val onStatus: (String) -> Unit) {
-    var synth: FluidSynthPlayer? = null
-    @Volatile private var running = false
     private var openDev: MidiDevice? = null
     private var openPort: MidiOutputPort? = null
     var maxBlackVel = 112
     var calActive = true
     private val blackKeys = setOf(37,39,42,44,46,49,51,54,56,58,61,63,66,68,70,73,75,78,80,82,85,87,90,92,94)
 
+    companion object {
+        init { System.loadLibrary("native-synth") }
+    }
+
+    external fun initFluid(): Boolean
+    external fun loadSf2(path: String): Int
+    external fun noteOn(ch: Int, key: Int, vel: Int)
+    external fun noteOff(ch: Int, key: Int)
+    external fun cc(ch: Int, ctrl: Int, valCc: Int)
+    external fun progChange(ch: Int, prog: Int)
+    external fun closeFluid()
+
     fun startAudio(): String? {
         return try {
-            val p = FluidSynthPlayer().apply { setGain(0.85f) }
-            synth = p
-            running = true
-            Thread {
-                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-                val sr = 44100; val frames = 256
-                val minB = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
-                val track = AudioTrack.Builder()
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
-                    .setBufferSizeInBytes(maxOf(minB, frames * 8)).setTransferMode(AudioTrack.MODE_STREAM).build()
-                track.play()
-                while (running) { val s = p.renderFloat(frames); track.write(s, 0, s.size, AudioTrack.WRITE_BLOCKING) }
-                track.stop(); track.release()
-            }.start()
-            null
-        } catch (e: Exception) { e.message }
+            if (initFluid()) null else "No se pudo iniciar OpenSLES/FluidSynth"
+        } catch (e: Throwable) { e.message }
     }
 
     fun scanUsb() {
@@ -57,10 +50,10 @@ class SynthEngine(private val ctx: Context, private val onStatus: (String) -> Un
                             val d1 = b[1].toInt() and 0x7F; val d2 = b[2].toInt() and 0x7F
                             if (cmd == 0x90 && d2 > 0) {
                                 val v = if (calActive && blackKeys.contains(d1)) (1 + ((d2 - 1) * (maxBlackVel - 1)) / 126.0).roundToInt().coerceIn(1, 127) else d2
-                                synth?.noteOn(0, d1, v)
-                            } else if (cmd == 0x80 || (cmd == 0x90 && d2 == 0)) synth?.noteOff(0, d1)
-                            else if (cmd == 0xB0) synth?.controlChange(0, d1, d2)
-                        } else if (b.size >= 2 && ((b[0].toInt() and 0xFF) and 0xF0) == 0xC0) synth?.programChange(0, b[1].toInt() and 0x7F)
+                                noteOn(0, d1, v)
+                            } else if (cmd == 0x80 || (cmd == 0x90 && d2 == 0)) noteOff(0, d1)
+                            else if (cmd == 0xB0) cc(0, d1, d2)
+                        } else if (b.size >= 2 && ((b[0].toInt() and 0xFF) and 0xF0) == 0xC0) progChange(0, b[1].toInt() and 0x7F)
                     }
                 })
                 onStatus("Conectado: $name")
@@ -68,5 +61,5 @@ class SynthEngine(private val ctx: Context, private val onStatus: (String) -> Un
         }, Handler(Looper.getMainLooper()))
     }
 
-    fun release() { running = false; openPort?.close(); openDev?.close(); synth?.close() }
+    fun release() { openPort?.close(); openDev?.close(); closeFluid() }
 }
