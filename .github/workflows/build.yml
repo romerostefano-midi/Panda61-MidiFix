@@ -22,16 +22,14 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Prepare App v1.1
+      - name: Prepare App v1.2
         run: |
-          if [ -d "app/app/src" ]; then
-            cp -r app/app/src app/
-          fi
           mkdir -p app/src/main/res/xml
           cat << 'EOF' > app/src/main/res/xml/midi_device_info.xml
           <?xml version="1.0" encoding="utf-8"?>
           <devices>
               <device manufacturer="Worlde Fix" product="Panda Calibrado">
+                  <input-port name="Entrada" />
                   <output-port name="Salida Calibrada" />
               </device>
           </devices>
@@ -40,6 +38,8 @@ jobs:
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="${REAL_NS}">
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
               <uses-feature android:name="android.software.midi" android:required="false" />
               <uses-feature android:name="android.hardware.usb.host" android:required="false" />
               <application android:allowBackup="true" android:label="Panda Calibrado" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -49,6 +49,7 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+                  <service android:name=".MidiKeepAliveService" android:exported="false" android:foregroundServiceType="connectedDevice" />
                   <service android:name=".PandaMidiDeviceService" android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE" android:exported="true">
                       <intent-filter>
                           <action android:name="android.media.midi.MidiDeviceService" />
@@ -59,31 +60,15 @@ jobs:
           </manifest>
           EOF
           cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-          }
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
           android {
               namespace 'com.panda61.calibrado'
               compileSdk 34
-              defaultConfig {
-                  applicationId "com.panda61.calibrado"
-                  minSdk 23
-                  targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
+              defaultConfig { applicationId "com.panda61.calibrado"; minSdk 23; targetSdk 34; versionCode 3; versionName "1.2" }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
           }
-          dependencies {
-              implementation 'androidx.core:core-ktx:1.12.0'
-          }
+          dependencies { implementation 'androidx.core:core-ktx:1.12.0' }
           EOF
           cat << 'EOF' > settings.gradle
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
